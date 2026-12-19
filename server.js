@@ -64,6 +64,7 @@ app.get("/api/videos", (req, res) => {
 
     } catch (error) {
         console.error("读取视频列表失败:", error);
+
         res.status(500).json({
             error: "读取视频列表失败"
         });
@@ -101,12 +102,19 @@ app.get("/media/:filename", (req, res) => {
             return res.sendStatus(404);
         }
 
-        // 防止通过符号链接访问目录外文件
+        // 获取真实路径，防止符号链接访问目录外文件
         const realFilePath = fs.realpathSync(requestedPath);
 
+        const relativePath = path.relative(
+            REAL_VIDEO_DIR,
+            realFilePath
+        );
+
         if (
-            path.dirname(realFilePath).toLowerCase() !==
-            REAL_VIDEO_DIR.toLowerCase()
+            relativePath === "" ||
+            relativePath === ".." ||
+            relativePath.startsWith(".." + path.sep) ||
+            path.isAbsolute(relativePath)
         ) {
             return res.sendStatus(403);
         }
@@ -122,7 +130,7 @@ app.get("/media/:filename", (req, res) => {
             "public, max-age=3600"
         );
 
-        // 支持 Range 请求和断点拖动
+        // 支持 Range 请求和视频进度条拖动
         res.sendFile(
             realFilePath,
             {
@@ -131,7 +139,10 @@ app.get("/media/:filename", (req, res) => {
             },
             error => {
                 if (error) {
-                    console.error("发送视频失败:", error.message);
+                    console.error(
+                        "发送视频失败:",
+                        error.message
+                    );
 
                     if (!res.headersSent) {
                         res.status(error.status || 500).end();
@@ -154,6 +165,11 @@ app.use(express.static(PUBLIC_DIR, {
     index: "index.html"
 }));
 
+// 404处理
+app.use((req, res) => {
+    res.status(404).send("页面不存在");
+});
+
 // 错误处理
 app.use((error, req, res, next) => {
     console.error(error);
@@ -163,7 +179,7 @@ app.use((error, req, res, next) => {
     }
 });
 
-// 启动
+// 启动服务器
 app.listen(PORT, HOST, () => {
     console.log("================================");
     console.log("免费视频网站启动成功！");
@@ -171,3 +187,4 @@ app.listen(PORT, HOST, () => {
     console.log("视频目录：" + VIDEO_DIR);
     console.log("================================");
 });
+
