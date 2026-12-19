@@ -2,6 +2,7 @@
 {
   "name": "free-video-player",
   "version": "1.0.0",
+  "private": true,
   "description": "Public free video website",
   "main": "server.js",
   "scripts": {
