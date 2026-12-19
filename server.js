@@ -24,12 +24,11 @@ const ALLOWED_EXTENSIONS = new Set([
 fs.mkdirSync(VIDEO_DIR, { recursive: true });
 fs.mkdirSync(PUBLIC_DIR, { recursive: true });
 
-// 获取真实视频目录
 const REAL_VIDEO_DIR = fs.realpathSync(VIDEO_DIR);
 
-// 安全响应头
 app.disable("x-powered-by");
 
+// 安全响应头
 app.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "SAMEORIGIN");
@@ -45,26 +44,25 @@ app.get("/api/videos", (req, res) => {
         });
 
         const videos = files
-            .filter(file => {
-                return file.isFile() &&
-                    ALLOWED_EXTENSIONS.has(
-                        path.extname(file.name).toLowerCase()
-                    );
-            })
+            .filter(file =>
+                file.isFile() &&
+                ALLOWED_EXTENSIONS.has(
+                    path.extname(file.name).toLowerCase()
+                )
+            )
             .map(file => file.name)
-            .sort((a, b) => {
-                return a.localeCompare(b, "zh-CN", {
+            .sort((a, b) =>
+                a.localeCompare(b, "zh-CN", {
                     numeric: true,
                     sensitivity: "base"
-                });
-            });
+                })
+            );
 
         res.setHeader("Cache-Control", "no-store");
         res.json(videos);
 
     } catch (error) {
         console.error("读取视频列表失败:", error);
-
         res.status(500).json({
             error: "读取视频列表失败"
         });
@@ -76,7 +74,6 @@ app.get("/media/:filename", (req, res) => {
     try {
         const filename = req.params.filename;
 
-        // 只允许文件名，不允许目录路径
         if (
             !filename ||
             filename === "." ||
@@ -102,7 +99,6 @@ app.get("/media/:filename", (req, res) => {
             return res.sendStatus(404);
         }
 
-        // 获取真实路径，防止符号链接访问目录外文件
         const realFilePath = fs.realpathSync(requestedPath);
 
         const relativePath = path.relative(
@@ -130,7 +126,6 @@ app.get("/media/:filename", (req, res) => {
             "public, max-age=3600"
         );
 
-        // 支持 Range 请求和视频进度条拖动
         res.sendFile(
             realFilePath,
             {
@@ -139,10 +134,7 @@ app.get("/media/:filename", (req, res) => {
             },
             error => {
                 if (error) {
-                    console.error(
-                        "发送视频失败:",
-                        error.message
-                    );
+                    console.error("发送视频失败:", error.message);
 
                     if (!res.headersSent) {
                         res.status(error.status || 500).end();
@@ -160,12 +152,12 @@ app.get("/media/:filename", (req, res) => {
     }
 });
 
-// 网站页面
+// 网站静态页面
 app.use(express.static(PUBLIC_DIR, {
     index: "index.html"
 }));
 
-// 404处理
+// 404
 app.use((req, res) => {
     res.status(404).send("页面不存在");
 });
@@ -179,7 +171,7 @@ app.use((error, req, res, next) => {
     }
 });
 
-// 启动服务器
+// 启动
 app.listen(PORT, HOST, () => {
     console.log("================================");
     console.log("免费视频网站启动成功！");
@@ -187,4 +179,3 @@ app.listen(PORT, HOST, () => {
     console.log("视频目录：" + VIDEO_DIR);
     console.log("================================");
 });
-
