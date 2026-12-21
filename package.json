@@ -1,9 +1,9 @@
 
 {
-  "name": "free-video-player",
+  "name": "video-player",
   "version": "1.0.0",
   "private": true,
-  "description": "Public free video website",
+  "description": "Public free video player website",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
