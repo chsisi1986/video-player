@@ -4,6 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101112">
 <title>免费视频网站</title>
 
 <style>
@@ -14,7 +15,7 @@
 body {
     margin: 0;
     background: #101112;
-    color: white;
+    color: #fff;
     font-family: Arial, "Microsoft YaHei", sans-serif;
 }
 
@@ -37,7 +38,7 @@ header p {
 .container {
     width: 92%;
     max-width: 900px;
-    margin: 35px auto;
+    margin: 35px auto 60px;
 }
 
 .panel {
@@ -66,6 +67,7 @@ video {
     color: #aaa;
     font-size: 18px;
     margin: 15px 0;
+    line-height: 1.5;
 }
 
 button {
@@ -75,7 +77,7 @@ button {
     border-radius: 14px;
     padding: 17px 25px;
     font-size: 17px;
-    margin: 5px;
+    margin: 5px 5px 5px 0;
     cursor: pointer;
 }
 
@@ -86,7 +88,7 @@ button:disabled {
 
 #playButton {
     display: none;
-    background: #398b50;
+    background: #168b4a;
 }
 
 h2 {
@@ -122,8 +124,11 @@ h2 {
     font-size: 17px;
 }
 
-#videoList {
-    min-height: 50px;
+#version {
+    color: #777;
+    font-size: 12px;
+    text-align: center;
+    margin-top: 25px;
 }
 
 @media(max-width: 600px) {
@@ -138,10 +143,6 @@ h2 {
 
     .panel {
         padding: 24px;
-    }
-
-    video {
-        aspect-ratio: 16 / 9;
     }
 
     .video-item {
@@ -169,7 +170,6 @@ h2 {
             muted
             playsinline
             webkit-playsinline
-            x5-playsinline
             preload="auto">
         </video>
 
@@ -177,19 +177,19 @@ h2 {
 
         <div id="status">正在读取视频列表...</div>
 
-        <button id="prevButton" onclick="previousVideo()" disabled>
+        <button id="prevButton" disabled>
             上一个
         </button>
 
-        <button id="nextButton" onclick="nextVideo()" disabled>
+        <button id="nextButton" disabled>
             下一个
         </button>
 
-        <button onclick="loadVideos()">
+        <button id="refreshButton">
             刷新列表
         </button>
 
-        <button id="playButton" onclick="manualPlay()">
+        <button id="playButton">
             点击播放
         </button>
 
@@ -205,234 +205,192 @@ h2 {
 
     </div>
 
+    <div id="version">
+        Video Player · AUTO FIRST VIDEO · 2026-12-21
+    </div>
+
 </div>
 
 <script>
+"use strict";
+
 const player = document.getElementById("player");
 const videoTitle = document.getElementById("videoTitle");
 const statusText = document.getElementById("status");
 const videoList = document.getElementById("videoList");
-const playButton = document.getElementById("playButton");
+
 const prevButton = document.getElementById("prevButton");
 const nextButton = document.getElementById("nextButton");
+const refreshButton = document.getElementById("refreshButton");
+const playButton = document.getElementById("playButton");
 
 let videos = [];
 let currentIndex = -1;
-let loadingIndex = -1;
+let requestNumber = 0;
 
-// 页面打开后，自动读取视频并加载第一个
-window.addEventListener("DOMContentLoaded", function() {
+// 页面打开后自动加载第一个视频
+document.addEventListener("DOMContentLoaded", function() {
     loadVideos();
 });
 
-// 获取服务器视频列表
+// 读取视频列表
 async function loadVideos() {
 
+    const thisRequest = ++requestNumber;
+
     statusText.textContent = "正在读取视频列表...";
-    videoList.textContent = "正在加载...";
+    videoTitle.textContent = "正在加载第一个视频...";
+    videoList.textContent = "正在加载视频列表...";
     playButton.style.display = "none";
 
     try {
 
-        const response = await fetch("/api/videos", {
-            cache: "no-store"
-        });
+        const response = await fetch(
+            "/api/videos?t=" + Date.now(),
+            { cache: "no-store" }
+        );
 
         if (!response.ok) {
-            throw new Error("视频列表接口请求失败：" + response.status);
+            throw new Error("服务器返回错误：" + response.status);
         }
 
         const result = await response.json();
 
+        if (thisRequest !== requestNumber) return;
+
         if (!Array.isArray(result)) {
-            throw new Error("视频列表数据格式不正确");
+            throw new Error("视频列表格式错误");
         }
 
         videos = result;
 
-        renderList();
-
         if (videos.length === 0) {
-            videoTitle.textContent = "没有找到视频";
-            statusText.textContent = "请检查服务器 C:\\视频 文件夹";
+
+            currentIndex = -1;
+            player.pause();
             player.removeAttribute("src");
             player.load();
+
+            videoTitle.textContent = "没有找到视频";
+            statusText.textContent = "请检查 C:\\视频 文件夹";
+            videoList.textContent = "目前没有视频文件";
+
+            updateButtons();
             return;
         }
 
-        // 核心修改：自动加载第一个视频
-        loadVideo(0);
+        renderList();
+
+        // 关键：网页打开后自动加载列表第一个视频
+        selectVideo(0);
 
     } catch (error) {
 
-        console.error(error);
-        videoTitle.textContent = "视频列表加载失败";
+        console.error("读取视频列表失败：", error);
+
+        videoTitle.textContent = "视频列表读取失败";
         statusText.textContent = error.message;
-        videoList.textContent = "请检查服务器是否正常运行。";
+        videoList.textContent = "请检查服务器和视频目录。";
 
     }
 }
 
-// 加载指定视频
-function loadVideo(index) {
+// 选择并加载视频
+function selectVideo(index) {
 
     if (index < 0 || index >= videos.length) {
         return;
     }
 
     currentIndex = index;
-    loadingIndex = index;
 
     const filename = videos[index];
 
-    // 更新标题
+    // 更新当前视频标题
     videoTitle.textContent = filename;
 
-    // 更新列表选中状态
+    // 更新选中状态
     renderList();
 
-    // 更新按钮
-    prevButton.disabled = index === 0;
-    nextButton.disabled = index === videos.length - 1;
+    // 更新上下一个按钮
+    updateButtons();
 
-    // 显示加载状态
-    statusText.textContent = "正在加载：" + filename;
+    // 隐藏额外播放按钮
     playButton.style.display = "none";
 
-    // 清除旧视频
+    // 停止旧视频
     player.pause();
-    player.removeAttribute("src");
 
     // 设置新视频地址
     player.src = "/media/" + encodeURIComponent(filename);
 
-    // 允许静音自动播放尝试
+    // 静音尝试自动播放
     player.muted = true;
     player.autoplay = true;
     player.playsInline = true;
     player.preload = "auto";
 
+    statusText.textContent = "正在加载：" + filename;
+
     // 开始加载视频
     player.load();
 
-    // 自动尝试播放
-    attemptPlay();
+    // 尝试自动播放
+    tryAutoPlay(index);
 }
 
-// 自动播放尝试
-function attemptPlay() {
+// 自动播放
+function tryAutoPlay(index) {
 
-    const index = currentIndex;
+    const result = player.play();
 
-    if (index < 0) return;
+    if (!result || typeof result.then !== "function") {
+        return;
+    }
 
-    player.play().then(function() {
+    result.then(function() {
 
         if (index !== currentIndex) return;
 
-        statusText.textContent =
-            "正在播放：" + videos[currentIndex];
-
+        statusText.textContent = "正在播放：" + videos[index];
         playButton.style.display = "none";
 
     }).catch(function(error) {
 
-        console.log("浏览器限制自动播放：", error);
+        console.log("自动播放受浏览器限制：", error);
 
         if (index !== currentIndex) return;
 
         statusText.textContent =
-            "视频已加载，请点击播放器中间的播放按钮";
+            "视频已自动加载，请点击播放器中间的播放按钮";
 
         playButton.style.display = "inline-block";
 
     });
 }
 
-// 手动播放按钮
+// 手动播放
 function manualPlay() {
 
     player.play().then(function() {
 
-        statusText.textContent =
-            "正在播放：" + videos[currentIndex];
-
         playButton.style.display = "none";
+        statusText.textContent = "正在播放：" + videos[currentIndex];
 
     }).catch(function(error) {
 
-        console.log(error);
+        console.error("播放失败：", error);
 
-        statusText.textContent = "播放失败，请检查视频文件格式或网络连接";
+        statusText.textContent = "播放失败，请检查视频文件";
 
     });
 }
-
-// 视频加载完成
-player.addEventListener("loadeddata", function() {
-
-    if (currentIndex < 0) return;
-
-    statusText.textContent =
-        "视频已加载：" + videos[currentIndex];
-
-});
-
-// 视频可以播放
-player.addEventListener("canplay", function() {
-
-    if (currentIndex < 0) return;
-
-    statusText.textContent =
-        "视频已准备好：" + videos[currentIndex];
-
-});
-
-// 视频播放
-player.addEventListener("playing", function() {
-
-    statusText.textContent =
-        "正在播放：" + videos[currentIndex];
-
-    playButton.style.display = "none";
-
-});
-
-// 视频加载错误
-player.addEventListener("error", function() {
-
-    if (currentIndex < 0) return;
-
-    const error = player.error;
-
-    statusText.textContent =
-        "视频加载失败，错误代码：" +
-        (error ? error.code : "未知");
-
-    playButton.style.display = "inline-block";
-
-});
-
-// 视频播放结束，自动播放下一个
-player.addEventListener("ended", function() {
-
-    if (currentIndex < videos.length - 1) {
-
-        loadVideo(currentIndex + 1);
-
-    } else {
-
-        statusText.textContent = "全部视频播放完毕";
-
-    }
-
-});
 
 // 上一个视频
 function previousVideo() {
 
     if (currentIndex > 0) {
-        loadVideo(currentIndex - 1);
+        selectVideo(currentIndex - 1);
     }
 
 }
@@ -441,8 +399,20 @@ function previousVideo() {
 function nextVideo() {
 
     if (currentIndex < videos.length - 1) {
-        loadVideo(currentIndex + 1);
+        selectVideo(currentIndex + 1);
     }
+
+}
+
+// 更新按钮状态
+function updateButtons() {
+
+    prevButton.disabled =
+        currentIndex <= 0;
+
+    nextButton.disabled =
+        currentIndex < 0 ||
+        currentIndex >= videos.length - 1;
 
 }
 
@@ -478,15 +448,79 @@ function renderList() {
         item.appendChild(free);
 
         item.addEventListener("click", function() {
-            loadVideo(index);
+            selectVideo(index);
         });
 
         videoList.appendChild(item);
 
     });
 
-    statusText.textContent = "共找到 " + videos.length + " 个视频";
 }
+
+// 视频加载成功
+player.addEventListener("loadeddata", function() {
+
+    if (currentIndex < 0) return;
+
+    statusText.textContent =
+        "视频已加载：" + videos[currentIndex];
+
+});
+
+// 视频准备播放
+player.addEventListener("canplay", function() {
+
+    if (currentIndex < 0) return;
+
+    statusText.textContent =
+        "视频已准备好：" + videos[currentIndex];
+
+});
+
+// 正在播放
+player.addEventListener("playing", function() {
+
+    if (currentIndex < 0) return;
+
+    statusText.textContent =
+        "正在播放：" + videos[currentIndex];
+
+    playButton.style.display = "none";
+
+});
+
+// 播放结束自动切换下一个
+player.addEventListener("ended", function() {
+
+    if (currentIndex < videos.length - 1) {
+        selectVideo(currentIndex + 1);
+    } else {
+        statusText.textContent = "全部视频播放完毕";
+    }
+
+});
+
+// 视频错误
+player.addEventListener("error", function() {
+
+    if (currentIndex < 0) return;
+
+    const error = player.error;
+
+    statusText.textContent =
+        "视频加载错误，错误代码：" +
+        (error ? error.code : "未知");
+
+    playButton.style.display = "inline-block";
+
+});
+
+// 按钮事件
+prevButton.addEventListener("click", previousVideo);
+nextButton.addEventListener("click", nextVideo);
+refreshButton.addEventListener("click", loadVideos);
+playButton.addEventListener("click", manualPlay);
+
 </script>
 
 </body>
