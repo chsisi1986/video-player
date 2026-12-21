@@ -7,175 +7,178 @@ const path = require("path");
 
 const app = express();
 
-const PORT = Number(process.env.PORT || 3000);
+const PORT = process.env.PORT || 3000;
 const HOST = "0.0.0.0";
 
+// 视频文件夹
 const VIDEO_DIR = "C:\\视频";
+
+// 网页文件夹
 const PUBLIC_DIR = path.join(__dirname, "public");
 
-const ALLOWED_EXTENSIONS = new Set([
+// 支持的视频格式
+const VIDEO_EXTENSIONS = [
     ".mp4",
     ".m4v",
     ".webm",
     ".mov"
-]);
+];
 
-// 创建目录
-fs.mkdirSync(VIDEO_DIR, { recursive: true });
-fs.mkdirSync(PUBLIC_DIR, { recursive: true });
+// 检查视频目录
+if (!fs.existsSync(VIDEO_DIR)) {
+    console.error("错误：视频文件夹不存在：" + VIDEO_DIR);
+    process.exit(1);
+}
 
-const REAL_VIDEO_DIR = fs.realpathSync(VIDEO_DIR);
+// 检查网页目录
+if (!fs.existsSync(PUBLIC_DIR)) {
+    fs.mkdirSync(PUBLIC_DIR, { recursive: true });
+}
 
+// 关闭 Express 信息泄露
 app.disable("x-powered-by");
 
-// 安全响应头
-app.use((req, res, next) => {
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("X-Frame-Options", "SAMEORIGIN");
-    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-    next();
+// 首页：禁止缓存旧网页
+app.get("/", (req, res) => {
+    res.set({
+        "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+        "Pragma": "no-cache",
+        "Expires": "0"
+    });
+
+    res.sendFile(path.join(PUBLIC_DIR, "index.html"));
 });
 
-// 获取视频列表
+// 视频列表接口
 app.get("/api/videos", (req, res) => {
     try {
-        const files = fs.readdirSync(REAL_VIDEO_DIR, {
+        const files = fs.readdirSync(VIDEO_DIR, {
             withFileTypes: true
         });
 
         const videos = files
-            .filter(file =>
-                file.isFile() &&
-                ALLOWED_EXTENSIONS.has(
-                    path.extname(file.name).toLowerCase()
-                )
-            )
+            .filter(file => file.isFile())
             .map(file => file.name)
-            .sort((a, b) =>
-                a.localeCompare(b, "zh-CN", {
-                    numeric: true,
-                    sensitivity: "base"
-                })
-            );
+            .filter(filename => {
+                const ext = path.extname(filename).toLowerCase();
+                return VIDEO_EXTENSIONS.includes(ext);
+            })
+            .sort((a, b) => {
+                return a.localeCompare(
+                    b,
+                    "zh-CN",
+                    {
+                        numeric: true,
+                        sensitivity: "base"
+                    }
+                );
+            });
 
-        res.setHeader("Cache-Control", "no-store");
+        res.set("Cache-Control", "no-store");
         res.json(videos);
 
     } catch (error) {
-        console.error("读取视频列表失败:", error);
+        console.error("读取视频目录失败：", error);
+
         res.status(500).json({
-            error: "读取视频列表失败"
+            error: "读取视频目录失败"
         });
     }
 });
 
-// 视频播放接口
+// 视频文件接口
 app.get("/media/:filename", (req, res) => {
     try {
-        const filename = req.params.filename;
+        const filename = path.basename(req.params.filename);
 
-        if (
-            !filename ||
-            filename === "." ||
-            filename === ".." ||
-            filename !== path.basename(filename) ||
-            filename.includes("\0")
-        ) {
-            return res.sendStatus(400);
+        if (!filename || filename !== req.params.filename) {
+            return res.status(400).send("无效的视频文件名");
         }
 
-        const extension = path.extname(filename).toLowerCase();
+        const ext = path.extname(filename).toLowerCase();
 
-        if (!ALLOWED_EXTENSIONS.has(extension)) {
-            return res.sendStatus(403);
+        if (!VIDEO_EXTENSIONS.includes(ext)) {
+            return res.status(403).send("不支持的视频格式");
         }
 
-        const requestedPath = path.join(
-            REAL_VIDEO_DIR,
-            filename
-        );
+        const filePath = path.join(VIDEO_DIR, filename);
 
-        if (!fs.existsSync(requestedPath)) {
-            return res.sendStatus(404);
+        if (!fs.existsSync(filePath)) {
+            return res.status(404).send("视频文件不存在：" + filename);
         }
 
-        const realFilePath = fs.realpathSync(requestedPath);
+        const realPath = fs.realpathSync(filePath);
+        const realVideoDir = fs.realpathSync(VIDEO_DIR);
 
-        const relativePath = path.relative(
-            REAL_VIDEO_DIR,
-            realFilePath
-        );
-
-        if (
-            relativePath === "" ||
-            relativePath === ".." ||
-            relativePath.startsWith(".." + path.sep) ||
-            path.isAbsolute(relativePath)
-        ) {
-            return res.sendStatus(403);
+        // 防止访问视频目录以外的文件
+        if (path.dirname(realPath) !== realVideoDir) {
+            return res.status(403).send("禁止访问");
         }
 
-        const stat = fs.statSync(realFilePath);
+        const stat = fs.statSync(realPath);
 
         if (!stat.isFile()) {
-            return res.sendStatus(404);
+            return res.status(404).send("不是有效的视频文件");
         }
 
-        res.setHeader(
-            "Cache-Control",
-            "public, max-age=3600"
-        );
+        const mimeTypes = {
+            ".mp4": "video/mp4",
+            ".m4v": "video/x-m4v",
+            ".webm": "video/webm",
+            ".mov": "video/quicktime"
+        };
 
-        res.sendFile(
-            realFilePath,
-            {
-                acceptRanges: true,
-                cacheControl: true
-            },
-            error => {
-                if (error) {
-                    console.error("发送视频失败:", error.message);
+        res.set({
+            "Content-Type": mimeTypes[ext],
+            "Accept-Ranges": "bytes",
+            "Cache-Control": "public, max-age=3600"
+        });
 
-                    if (!res.headersSent) {
-                        res.status(error.status || 500).end();
-                    }
-                }
+        res.sendFile(realPath, {
+            acceptRanges: true,
+            cacheControl: true
+        }, error => {
+            if (error && !res.headersSent) {
+                console.error("发送视频失败：", error);
+                res.status(error.statusCode || 500).end();
             }
-        );
+        });
 
     } catch (error) {
-        console.error("视频接口错误:", error);
+        console.error("视频读取错误：", error);
 
         if (!res.headersSent) {
-            res.status(500).end();
+            res.status(500).send("视频读取失败");
         }
     }
 });
 
-// 网站静态页面
+// 网页静态资源
 app.use(express.static(PUBLIC_DIR, {
-    index: "index.html"
+    index: false,
+    etag: false,
+    lastModified: false,
+    setHeaders: function(res, filePath) {
+        if (path.basename(filePath).toLowerCase() === "index.html") {
+            res.setHeader(
+                "Cache-Control",
+                "no-store, no-cache, must-revalidate"
+            );
+        }
+    }
 }));
 
-// 404
+// 其他地址
 app.use((req, res) => {
     res.status(404).send("页面不存在");
 });
 
-// 错误处理
-app.use((error, req, res, next) => {
-    console.error(error);
-
-    if (!res.headersSent) {
-        res.status(500).send("服务器内部错误");
-    }
-});
-
-// 启动
+// 启动服务器
 app.listen(PORT, HOST, () => {
-    console.log("================================");
-    console.log("免费视频网站启动成功！");
-    console.log("网站地址：http://43.143.220.82:" + PORT);
+    console.log("--------------------------------");
+    console.log("Video Player 网站启动成功");
+    console.log("项目目录：" + __dirname);
     console.log("视频目录：" + VIDEO_DIR);
-    console.log("================================");
+    console.log("访问地址：http://43.143.220.82:" + PORT);
+    console.log("--------------------------------");
 });
