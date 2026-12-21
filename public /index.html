@@ -2,524 +2,484 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#101112">
-<title>免费视频网站</title>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
 
-<style>
-* {
-    box-sizing: border-box;
-}
+  <title>在线视频播放器</title>
 
-body {
-    margin: 0;
-    background: #101112;
-    color: #fff;
-    font-family: Arial, "Microsoft YaHei", sans-serif;
-}
+  <style>
+    * {
+      box-sizing: border-box;
+    }
 
-header {
-    background: #191a1e;
-    text-align: center;
-    padding: 45px 15px 35px;
-}
+    body {
+      margin: 0;
+      padding: 0;
+      background: #101010;
+      color: #fff;
+      font-family: Arial, "Microsoft YaHei", sans-serif;
+    }
 
-header h1 {
-    margin: 0;
-    font-size: 36px;
-}
-
-header p {
-    color: #aaa;
-    font-size: 19px;
-}
-
-.container {
-    width: 92%;
-    max-width: 900px;
-    margin: 35px auto 60px;
-}
-
-.panel {
-    background: #202125;
-    border-radius: 24px;
-    padding: 24px;
-    margin-bottom: 30px;
-}
-
-video {
-    display: block;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    background: #000;
-    border-radius: 16px;
-    object-fit: contain;
-}
-
-#videoTitle {
-    font-size: 25px;
-    margin-top: 25px;
-    overflow-wrap: anywhere;
-}
-
-#status {
-    color: #aaa;
-    font-size: 18px;
-    margin: 15px 0;
-    line-height: 1.5;
-}
-
-button {
-    background: #398b50;
-    border: none;
-    color: white;
-    border-radius: 14px;
-    padding: 17px 25px;
-    font-size: 17px;
-    margin: 5px 5px 5px 0;
-    cursor: pointer;
-}
-
-button:disabled {
-    opacity: .35;
-    cursor: default;
-}
-
-#playButton {
-    display: none;
-    background: #168b4a;
-}
-
-h2 {
-    font-size: 30px;
-    margin: 20px 0 35px;
-}
-
-.video-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 25px 15px;
-    border-bottom: 1px solid #393a3e;
-    cursor: pointer;
-    font-size: 22px;
-    gap: 12px;
-}
-
-.video-item.active {
-    background: #292d30;
-    border-radius: 10px;
-    color: #69d58b;
-}
-
-.video-number {
-    color: #888;
-    width: 55px;
-    flex-shrink: 0;
-}
-
-.free {
-    color: #69d58b;
-    font-size: 17px;
-}
-
-#version {
-    color: #777;
-    font-size: 12px;
-    text-align: center;
-    margin-top: 25px;
-}
-
-@media(max-width: 600px) {
-    header h1 {
-        font-size: 34px;
+    header {
+      padding: 18px;
+      text-align: center;
+      background: #181818;
+      font-size: 22px;
+      font-weight: bold;
     }
 
     .container {
-        width: 92%;
-        margin-top: 35px;
+      width: 94%;
+      max-width: 1100px;
+      margin: 25px auto;
     }
 
-    .panel {
-        padding: 24px;
+    .player-box {
+      width: 100%;
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    video {
+      display: block;
+      width: 100%;
+      max-height: 680px;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      object-fit: contain;
+    }
+
+    .video-title {
+      padding: 15px;
+      font-size: 17px;
+      background: #202020;
+      overflow-wrap: anywhere;
+    }
+
+    .status {
+      padding: 12px;
+      margin-top: 15px;
+      background: #202020;
+      border-radius: 6px;
+      color: #ccc;
+      font-size: 14px;
+    }
+
+    .playlist-title {
+      margin-top: 25px;
+      margin-bottom: 12px;
+      font-size: 18px;
+    }
+
+    .playlist {
+      display: grid;
+      grid-template-columns: repeat(
+        auto-fill,
+        minmax(180px, 1fr)
+      );
+      gap: 10px;
     }
 
     .video-item {
-        font-size: 21px;
+      padding: 14px;
+      background: #242424;
+      border: 1px solid #383838;
+      border-radius: 7px;
+      color: #fff;
+      cursor: pointer;
+      text-align: left;
+      overflow-wrap: anywhere;
     }
-}
-</style>
+
+    .video-item:hover {
+      background: #383838;
+    }
+
+    .video-item.active {
+      border-color: #1684ff;
+      background: #173b63;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 15px;
+    }
+
+    button.control {
+      padding: 11px 20px;
+      background: #1677ff;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    button.control:disabled {
+      opacity: .4;
+      cursor: not-allowed;
+    }
+
+    @media (max-width: 600px) {
+      .container {
+        width: 100%;
+        margin: 0;
+      }
+
+      .player-box {
+        border-radius: 0;
+      }
+
+      .playlist {
+        grid-template-columns: repeat(2, 1fr);
+        padding: 10px;
+      }
+
+      .playlist-title {
+        padding-left: 12px;
+      }
+
+      .status {
+        margin: 12px;
+      }
+    }
+  </style>
 </head>
 
 <body>
 
-<header>
-    <h1>免费视频网站</h1>
-    <p>所有视频免费观看 · 自由选择播放</p >
-</header>
+<header>在线视频播放器</header>
 
 <div class="container">
 
-    <div class="panel">
+  <div class="player-box">
 
-        <video
-            id="player"
-            controls
-            autoplay
-            muted
-            playsinline
-            webkit-playsinline
-            preload="auto">
-        </video>
+    <video
+      id="player"
+      controls
+      autoplay
+      muted
+      playsinline
+      preload="auto">
+    </video>
 
-        <div id="videoTitle">正在加载第一个视频...</div>
+  </div>
 
-        <div id="status">正在读取视频列表...</div>
+  <div class="video-title" id="videoTitle">
+    正在加载视频……
+  </div>
 
-        <button id="prevButton" disabled>
-            上一个
-        </button>
+  <div class="actions">
 
-        <button id="nextButton" disabled>
-            下一个
-        </button>
+    <button class="control"
+            id="prevButton"
+            onclick="playPrevious()"
+            disabled>
+      上一个
+    </button>
 
-        <button id="refreshButton">
-            刷新列表
-        </button>
+    <button class="control"
+            id="nextButton"
+            onclick="playNext()"
+            disabled>
+      下一个
+    </button>
 
-        <button id="playButton">
-            点击播放
-        </button>
+    <button class="control"
+            onclick="enableSound()">
+      开启声音
+    </button>
 
-    </div>
+  </div>
 
-    <div class="panel">
+  <div class="status" id="status">
+    正在连接视频服务器……
+  </div>
 
-        <h2>全部视频</h2>
+  <div class="playlist-title">
+    视频列表
+  </div>
 
-        <div id="videoList">
-            正在加载视频列表...
-        </div>
-
-    </div>
-
-    <div id="version">
-        Video Player · AUTO FIRST VIDEO · 2026-12-21
-    </div>
+  <div class="playlist" id="playlist"></div>
 
 </div>
 
 <script>
-"use strict";
 
-const player = document.getElementById("player");
-const videoTitle = document.getElementById("videoTitle");
-const statusText = document.getElementById("status");
-const videoList = document.getElementById("videoList");
+  const player = document.getElementById("player");
 
-const prevButton = document.getElementById("prevButton");
-const nextButton = document.getElementById("nextButton");
-const refreshButton = document.getElementById("refreshButton");
-const playButton = document.getElementById("playButton");
+  const videoTitle = document.getElementById("videoTitle");
 
-let videos = [];
-let currentIndex = -1;
-let requestNumber = 0;
+  const statusBox = document.getElementById("status");
 
-// 页面打开后自动加载第一个视频
-document.addEventListener("DOMContentLoaded", function() {
-    loadVideos();
-});
+  const playlistBox = document.getElementById("playlist");
 
-// 读取视频列表
-async function loadVideos() {
+  const prevButton = document.getElementById("prevButton");
 
-    const thisRequest = ++requestNumber;
+  const nextButton = document.getElementById("nextButton");
 
-    statusText.textContent = "正在读取视频列表...";
-    videoTitle.textContent = "正在加载第一个视频...";
-    videoList.textContent = "正在加载视频列表...";
-    playButton.style.display = "none";
+  let videos = [];
 
-    try {
+  let currentIndex = -1;
 
-        const response = await fetch(
-            "/api/videos?t=" + Date.now(),
-            { cache: "no-store" }
-        );
 
-        if (!response.ok) {
-            throw new Error("服务器返回错误：" + response.status);
-        }
+  // 显示状态
+  function setStatus(message) {
+    statusBox.textContent = message;
+  }
 
-        const result = await response.json();
 
-        if (thisRequest !== requestNumber) return;
+  // 生成视频播放地址
+  function getVideoUrl(filename) {
+    return "/media/" + encodeURIComponent(filename);
+  }
 
-        if (!Array.isArray(result)) {
-            throw new Error("视频列表格式错误");
-        }
 
-        videos = result;
-
-        if (videos.length === 0) {
-
-            currentIndex = -1;
-            player.pause();
-            player.removeAttribute("src");
-            player.load();
-
-            videoTitle.textContent = "没有找到视频";
-            statusText.textContent = "请检查 C:\\视频 文件夹";
-            videoList.textContent = "目前没有视频文件";
-
-            updateButtons();
-            return;
-        }
-
-        renderList();
-
-        // 关键：网页打开后自动加载列表第一个视频
-        selectVideo(0);
-
-    } catch (error) {
-
-        console.error("读取视频列表失败：", error);
-
-        videoTitle.textContent = "视频列表读取失败";
-        statusText.textContent = error.message;
-        videoList.textContent = "请检查服务器和视频目录。";
-
-    }
-}
-
-// 选择并加载视频
-function selectVideo(index) {
+  // 加载并播放指定视频
+  function playVideo(index) {
 
     if (index < 0 || index >= videos.length) {
-        return;
+      return;
     }
 
     currentIndex = index;
 
     const filename = videos[index];
 
-    // 更新当前视频标题
-    videoTitle.textContent = filename;
+    videoTitle.textContent = "正在播放：" + filename;
 
-    // 更新选中状态
-    renderList();
+    setStatus("正在加载视频：" + filename);
 
-    // 更新上下一个按钮
-    updateButtons();
+    // 设置视频地址
+    player.src = getVideoUrl(filename);
 
-    // 隐藏额外播放按钮
-    playButton.style.display = "none";
-
-    // 停止旧视频
-    player.pause();
-
-    // 设置新视频地址
-    player.src = "/media/" + encodeURIComponent(filename);
-
-    // 静音尝试自动播放
-    player.muted = true;
-    player.autoplay = true;
-    player.playsInline = true;
-    player.preload = "auto";
-
-    statusText.textContent = "正在加载：" + filename;
-
-    // 开始加载视频
+    // 重新加载视频
     player.load();
 
+    // 更新列表状态
+    renderPlaylist();
+
+    updateButtons();
+
     // 尝试自动播放
-    tryAutoPlay(index);
-}
+    const playPromise = player.play();
 
-// 自动播放
-function tryAutoPlay(index) {
+    if (playPromise !== undefined) {
 
-    const result = player.play();
+      playPromise.then(() => {
 
-    if (!result || typeof result.then !== "function") {
-        return;
-    }
+        setStatus("视频已开始播放：" + filename);
 
-    result.then(function() {
+      }).catch(error => {
 
-        if (index !== currentIndex) return;
+        console.log("自动播放提示：", error);
 
-        statusText.textContent = "正在播放：" + videos[index];
-        playButton.style.display = "none";
+        if (error.name === "NotAllowedError") {
 
-    }).catch(function(error) {
+          setStatus(
+            "视频已经加载。浏览器限制了自动播放，请点击播放器的播放按钮。"
+          );
 
-        console.log("自动播放受浏览器限制：", error);
+        } else {
 
-        if (index !== currentIndex) return;
+          setStatus(
+            "视频加载失败，请检查视频文件和播放地址。"
+          );
 
-        statusText.textContent =
-            "视频已自动加载，请点击播放器中间的播放按钮";
-
-        playButton.style.display = "inline-block";
-
-    });
-}
-
-// 手动播放
-function manualPlay() {
-
-    player.play().then(function() {
-
-        playButton.style.display = "none";
-        statusText.textContent = "正在播放：" + videos[currentIndex];
-
-    }).catch(function(error) {
-
-        console.error("播放失败：", error);
-
-        statusText.textContent = "播放失败，请检查视频文件";
-
-    });
-}
-
-// 上一个视频
-function previousVideo() {
-
-    if (currentIndex > 0) {
-        selectVideo(currentIndex - 1);
-    }
-
-}
-
-// 下一个视频
-function nextVideo() {
-
-    if (currentIndex < videos.length - 1) {
-        selectVideo(currentIndex + 1);
-    }
-
-}
-
-// 更新按钮状态
-function updateButtons() {
-
-    prevButton.disabled =
-        currentIndex <= 0;
-
-    nextButton.disabled =
-        currentIndex < 0 ||
-        currentIndex >= videos.length - 1;
-
-}
-
-// 显示视频列表
-function renderList() {
-
-    videoList.innerHTML = "";
-
-    videos.forEach(function(filename, index) {
-
-        const item = document.createElement("div");
-
-        item.className = "video-item";
-
-        if (index === currentIndex) {
-            item.classList.add("active");
         }
 
-        const number = document.createElement("span");
-        number.className = "video-number";
-        number.textContent = index + 1;
+      });
 
-        const name = document.createElement("span");
-        name.style.flex = "1";
-        name.textContent = filename;
+    }
+  }
 
-        const free = document.createElement("span");
-        free.className = "free";
-        free.textContent = "免费";
 
-        item.appendChild(number);
-        item.appendChild(name);
-        item.appendChild(free);
+  // 显示播放列表
+  function renderPlaylist() {
 
-        item.addEventListener("click", function() {
-            selectVideo(index);
-        });
+    playlistBox.innerHTML = "";
 
-        videoList.appendChild(item);
+    videos.forEach((filename, index) => {
+
+      const button = document.createElement("button");
+
+      button.className = "video-item";
+
+      button.textContent = (index + 1) + ". " + filename;
+
+      if (index === currentIndex) {
+        button.classList.add("active");
+      }
+
+      button.onclick = () => {
+        playVideo(index);
+      };
+
+      playlistBox.appendChild(button);
 
     });
 
-}
+  }
 
-// 视频加载成功
-player.addEventListener("loadeddata", function() {
 
-    if (currentIndex < 0) return;
+  // 更新切换按钮
+  function updateButtons() {
 
-    statusText.textContent =
-        "视频已加载：" + videos[currentIndex];
+    prevButton.disabled = currentIndex <= 0;
 
-});
+    nextButton.disabled =
+      currentIndex < 0 ||
+      currentIndex >= videos.length - 1;
 
-// 视频准备播放
-player.addEventListener("canplay", function() {
+  }
 
-    if (currentIndex < 0) return;
 
-    statusText.textContent =
-        "视频已准备好：" + videos[currentIndex];
+  // 上一个视频
+  function playPrevious() {
 
-});
-
-// 正在播放
-player.addEventListener("playing", function() {
-
-    if (currentIndex < 0) return;
-
-    statusText.textContent =
-        "正在播放：" + videos[currentIndex];
-
-    playButton.style.display = "none";
-
-});
-
-// 播放结束自动切换下一个
-player.addEventListener("ended", function() {
-
-    if (currentIndex < videos.length - 1) {
-        selectVideo(currentIndex + 1);
-    } else {
-        statusText.textContent = "全部视频播放完毕";
+    if (currentIndex > 0) {
+      playVideo(currentIndex - 1);
     }
 
-});
+  }
 
-// 视频错误
-player.addEventListener("error", function() {
 
-    if (currentIndex < 0) return;
+  // 下一个视频
+  function playNext() {
+
+    if (currentIndex < videos.length - 1) {
+      playVideo(currentIndex + 1);
+    }
+
+  }
+
+
+  // 开启声音
+  function enableSound() {
+
+    player.muted = false;
+
+    player.volume = 1;
+
+    player.play().catch(error => {
+
+      console.log("播放提示：", error);
+
+      setStatus("请点击播放器上的播放按钮。");
+
+    });
+
+  }
+
+
+  // 视频播放错误
+  player.addEventListener("error", () => {
 
     const error = player.error;
 
-    statusText.textContent =
-        "视频加载错误，错误代码：" +
-        (error ? error.code : "未知");
+    if (error) {
 
-    playButton.style.display = "inline-block";
+      setStatus(
+        "视频播放错误，错误代码：" + error.code +
+        "。请检查视频文件是否损坏或格式是否受支持。"
+      );
 
-});
+    }
 
-// 按钮事件
-prevButton.addEventListener("click", previousVideo);
-nextButton.addEventListener("click", nextVideo);
-refreshButton.addEventListener("click", loadVideos);
-playButton.addEventListener("click", manualPlay);
+  });
+
+
+  // 视频开始播放
+  player.addEventListener("playing", () => {
+
+    if (currentIndex >= 0) {
+
+      setStatus("正在播放：" + videos[currentIndex]);
+
+    }
+
+  });
+
+
+  // 视频结束后自动播放下一个
+  player.addEventListener("ended", () => {
+
+    if (currentIndex < videos.length - 1) {
+
+      playNext();
+
+    } else {
+
+      setStatus("所有视频已经播放完毕。");
+
+    }
+
+  });
+
+
+  // 页面打开后自动加载第一个视频
+  async function initializePlayer() {
+
+    try {
+
+      setStatus("正在读取视频列表……");
+
+      const response = await fetch(
+        "/api/videos",
+        { cache: "no-store" }
+      );
+
+      if (!response.ok) {
+
+        throw new Error(
+          "视频列表请求失败：" + response.status
+        );
+
+      }
+
+      videos = await response.json();
+
+      if (!Array.isArray(videos) || videos.length === 0) {
+
+        videoTitle.textContent = "暂无视频";
+
+        setStatus("视频文件夹中没有找到可播放的视频。");
+
+        return;
+
+      }
+
+      renderPlaylist();
+
+      updateButtons();
+
+      // 关键：自动加载第一个视频
+      playVideo(0);
+
+    } catch (error) {
+
+      console.error(error);
+
+      setStatus(
+        "加载失败：" + error.message
+      );
+
+      videoTitle.textContent = "视频加载失败";
+
+    }
+
+  }
+
+
+  // 页面加载完成后执行
+  window.addEventListener(
+    "DOMContentLoaded",
+    initializePlayer
+  );
 
 </script>
 
