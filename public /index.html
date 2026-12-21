@@ -3,9 +3,8 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-
 <title>免费视频网站</title>
 
 <style>
@@ -21,7 +20,7 @@ body {
 }
 
 .header {
-    padding: 22px 15px;
+    padding: 20px 15px;
     text-align: center;
     background: #191b20;
 }
@@ -40,7 +39,7 @@ body {
     width: 100%;
     max-width: 1050px;
     margin: auto;
-    padding: 18px;
+    padding: 15px;
 }
 
 .player-box {
@@ -49,13 +48,39 @@ body {
     border-radius: 12px;
 }
 
-video {
+.video-wrap {
+    position: relative;
     width: 100%;
-    max-height: 65vh;
-    display: block;
     background: #000;
     border-radius: 8px;
+    overflow: hidden;
+}
+
+video {
+    display: block;
+    width: 100%;
+    max-height: 65vh;
+    background: #000;
     object-fit: contain;
+}
+
+.play-overlay {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,.35);
+    z-index: 2;
+}
+
+.play-overlay button {
+    padding: 17px 25px;
+    background: #168b48;
+    color: #fff;
+    border: 0;
+    border-radius: 10px;
+    font-size: 17px;
 }
 
 .current {
@@ -66,8 +91,8 @@ video {
 
 .status {
     margin-top: 8px;
-    font-size: 13px;
     color: #aaa;
+    font-size: 13px;
 }
 
 .buttons {
@@ -78,7 +103,7 @@ video {
 }
 
 button {
-    border: none;
+    border: 0;
     padding: 12px 18px;
     border-radius: 7px;
     color: white;
@@ -92,20 +117,11 @@ button:disabled {
     cursor: not-allowed;
 }
 
-#startPlay {
-    display: none;
-    width: 100%;
-    margin-top: 12px;
-    padding: 16px;
-    font-size: 17px;
-    background: #168b48;
-}
-
 .playlist {
     margin-top: 22px;
-    background: #1c1e24;
     padding: 15px;
     border-radius: 12px;
+    background: #1c1e24;
 }
 
 .playlist h2 {
@@ -113,11 +129,11 @@ button:disabled {
 }
 
 .video-item {
-    padding: 15px 10px;
-    border-bottom: 1px solid #34363d;
     display: flex;
     align-items: center;
     gap: 12px;
+    padding: 15px 10px;
+    border-bottom: 1px solid #34363d;
     cursor: pointer;
     overflow-wrap: anywhere;
 }
@@ -132,8 +148,8 @@ button:disabled {
 }
 
 .number {
-    color: #888;
     min-width: 25px;
+    color: #888;
 }
 
 .title {
@@ -149,10 +165,10 @@ button:disabled {
 }
 
 .footer {
-    text-align: center;
-    color: #777;
-    font-size: 12px;
     padding: 30px;
+    color: #777;
+    text-align: center;
+    font-size: 12px;
 }
 
 @media (max-width: 600px) {
@@ -160,15 +176,11 @@ button:disabled {
         padding: 10px;
     }
 
-    .header h1 {
-        font-size: 21px;
-    }
-
     video {
         max-height: 55vh;
     }
 
-    button {
+    .buttons button {
         flex: 1;
     }
 }
@@ -186,23 +198,29 @@ button:disabled {
 
     <div class="player-box">
 
-        <video
-            id="player"
-            controls
-            autoplay
-            muted
-            playsinline
-            webkit-playsinline="true"
-            x5-playsinline="true"
-            x5-video-player-type="h5"
-            x5-video-player-fullscreen="false"
-            preload="auto">
-            您的浏览器不支持视频播放。
-        </video>
+        <div class="video-wrap">
 
-        <button id="startPlay">
-            ▶ 点击开始播放视频
-        </button>
+            <video
+                id="player"
+                controls
+                autoplay
+                muted
+                playsinline
+                webkit-playsinline="true"
+                x5-playsinline="true"
+                x5-video-player-type="h5"
+                x5-video-player-fullscreen="false"
+                preload="auto">
+                您的浏览器不支持视频播放。
+            </video>
+
+            <div class="play-overlay" id="playOverlay">
+                <button id="startPlay" type="button">
+                    ▶ 点击开始播放
+                </button>
+            </div>
+
+        </div>
 
         <div class="current" id="current">
             正在准备第一个视频...
@@ -249,34 +267,39 @@ button:disabled {
 <script>
 "use strict";
 
-// ===============================
-// 基础变量
-// ===============================
+// =================================
+// 1. 获取页面元素
+// =================================
 
 const player = document.getElementById("player");
 const videoList = document.getElementById("videoList");
 const current = document.getElementById("current");
 const statusText = document.getElementById("status");
+
+const playOverlay = document.getElementById("playOverlay");
 const startPlay = document.getElementById("startPlay");
 
 const previous = document.getElementById("previous");
 const next = document.getElementById("next");
 const refresh = document.getElementById("refresh");
 
-let videos = [];
-let currentIndex = -1;
-let playRequest = 0;
-
 const ua = navigator.userAgent;
 
 const isWeChat = /MicroMessenger/i.test(ua);
 const isIOS = /iPhone|iPad|iPod/i.test(ua);
 
-// ===============================
-// 播放器初始化
-// ===============================
+let videos = [];
+let currentIndex = -1;
+let requestNumber = 0;
+let isLoadingList = false;
+let hasUserInteracted = false;
+let autoPlayAttempted = false;
 
-function prepareMuted() {
+// =================================
+// 2. 播放器基础设置
+// =================================
+
+function setMutedMode() {
 
     player.muted = true;
     player.defaultMuted = true;
@@ -284,136 +307,84 @@ function prepareMuted() {
 
     player.setAttribute("muted", "");
     player.setAttribute("playsinline", "");
-    player.setAttribute("webkit-playsinline", "");
-    player.setAttribute("x5-playsinline", "");
+    player.setAttribute("webkit-playsinline", "true");
+    player.setAttribute("x5-playsinline", "true");
 
 }
 
-// ===============================
-// 尝试自动播放
-// ===============================
+function showPlayButton(message) {
 
-async function attemptPlayback(requestId) {
+    playOverlay.style.display = "flex";
 
-    if (requestId !== playRequest) return;
-
-    if (!player.src) return;
-
-    prepareMuted();
-
-    try {
-
-        const result = player.play();
-
-        if (result && typeof result.then === "function") {
-            await result;
-        }
-
-        if (requestId !== playRequest) {
-            player.pause();
-            return;
-        }
-
-        startPlay.style.display = "none";
-
-        statusText.textContent =
-            "正在自动播放（静音）";
-
-    } catch (error) {
-
-        console.log(
-            "自动播放失败：",
-            error.name,
-            error.message
-        );
-
-        startPlay.style.display = "block";
-
-        statusText.textContent =
-            "浏览器限制了自动播放，请点击绿色按钮开始播放";
-
-    }
+    statusText.textContent = message;
 
 }
 
-// ===============================
-// 微信浏览器兼容
-// ===============================
+function hidePlayButton() {
 
-document.addEventListener(
-    "WeixinJSBridgeReady",
-    function () {
+    playOverlay.style.display = "none";
 
-        console.log("微信播放环境已准备");
+}
 
-        if (currentIndex >= 0) {
+// =================================
+// 3. 自动播放函数
+// =================================
 
-            attemptPlayback(playRequest);
+async function tryAutoPlay(id) {
 
-        }
+    if (id !== requestNumber) return;
 
-    },
-    false
-);
+    if (!player.currentSrc && !player.src) return;
 
-// ===============================
-// 渲染播放列表
-// ===============================
+    if (player.readyState < 2) {
 
-function renderList() {
-
-    videoList.replaceChildren();
-
-    if (videos.length === 0) {
-
-        videoList.textContent = "暂时没有视频";
+        statusText.textContent = "视频正在加载...";
 
         return;
 
     }
 
-    videos.forEach((name, index) => {
+    setMutedMode();
 
-        const item = document.createElement("div");
+    try {
 
-        item.className = "video-item";
+        const playPromise = player.play();
 
-        if (index === currentIndex) {
-            item.classList.add("active");
+        if (playPromise !== undefined) {
+            await playPromise;
         }
 
-        const number = document.createElement("span");
+        if (id !== requestNumber) {
 
-        number.className = "number";
-        number.textContent = String(index + 1);
+            player.pause();
 
-        const title = document.createElement("span");
+            return;
 
-        title.className = "title";
-        title.textContent = name;
+        }
 
-        const free = document.createElement("span");
+        hidePlayButton();
 
-        free.className = "free";
-        free.textContent = "免费";
+        statusText.textContent = "正在自动播放（静音）";
 
-        item.append(number, title, free);
+    } catch (error) {
 
-        item.addEventListener("click", function () {
+        console.log(
+            "自动播放失败:",
+            error.name,
+            error.message
+        );
 
-            playVideo(index);
+        showPlayButton(
+            "浏览器限制自动播放，请点击视频中央的播放按钮"
+        );
 
-        });
-
-        videoList.appendChild(item);
-
-    });
+    }
 
 }
 
-// ===============================
-// 播放指定视频
-// ===============================
+// =================================
+// 4. 加载视频并准备播放
+// =================================
 
 function playVideo(index) {
 
@@ -421,7 +392,7 @@ function playVideo(index) {
         return;
     }
 
-    const requestId = ++playRequest;
+    const id = ++requestNumber;
 
     currentIndex = index;
 
@@ -429,9 +400,9 @@ function playVideo(index) {
 
     player.pause();
 
-    prepareMuted();
+    hidePlayButton();
 
-    startPlay.style.display = "none";
+    setMutedMode();
 
     current.textContent =
         "当前视频：" + filename;
@@ -446,107 +417,147 @@ function playVideo(index) {
 
     renderList();
 
-    // 设置播放事件
+    // 清除之前的视频事件
+    player.onloadeddata = null;
+    player.oncanplay = null;
+    player.onerror = null;
+
+    // 先设置事件，再设置地址和加载
+    player.onloadeddata = function () {
+
+        if (id !== requestNumber) return;
+
+        statusText.textContent = "视频数据已加载，准备播放...";
+
+        tryAutoPlay(id);
+
+    };
+
     player.oncanplay = function () {
 
-        if (requestId !== playRequest) return;
+        if (id !== requestNumber) return;
 
-        attemptPlayback(requestId);
+        tryAutoPlay(id);
 
     };
 
     player.onerror = function () {
 
-        if (requestId !== playRequest) return;
+        if (id !== requestNumber) return;
 
-        statusText.textContent =
-            "视频加载失败，请检查视频格式或服务器";
+        console.error("视频错误:", player.error);
 
-        startPlay.style.display = "block";
+        showPlayButton(
+            "视频加载失败，请检查视频格式或服务器"
+        );
 
     };
 
-    // 设置视频地址
+    // 设置新视频地址
     player.src =
         "/media/" + encodeURIComponent(filename);
 
     // 开始加载
     player.load();
 
-    // 立即尝试播放
-    attemptPlayback(requestId);
+    // 如果浏览器已经准备好数据，再试一次
+    if (player.readyState >= 2) {
+
+        tryAutoPlay(id);
+
+    }
 
 }
 
-// ===============================
-// 手动启动播放
-// ===============================
+// =================================
+// 5. 用户点击启动播放
+// =================================
 
-startPlay.addEventListener("click", async function () {
+startPlay.addEventListener("click", function () {
+
+    hasUserInteracted = true;
 
     if (currentIndex < 0) return;
 
-    try {
+    // 先尝试静音播放
+    setMutedMode();
 
-        // 用户主动点击，尝试有声音播放
-        player.muted = false;
-        player.defaultMuted = false;
-        player.volume = 1;
+    // 在用户点击事件中立即调用 play()
+    const result = player.play();
 
-        const result = player.play();
+    if (result && typeof result.then === "function") {
 
-        if (result && typeof result.then === "function") {
-            await result;
-        }
+        result.then(function () {
 
-        startPlay.style.display = "none";
-
-        statusText.textContent = "正在播放";
-
-    } catch (error) {
-
-        console.log("有声播放失败，尝试静音：", error);
-
-        prepareMuted();
-
-        try {
-
-            await player.play();
-
-            startPlay.style.display = "none";
-
-            statusText.textContent = "正在静音播放";
-
-        } catch (secondError) {
+            hidePlayButton();
 
             statusText.textContent =
-                "播放失败，请检查视频格式和网络连接";
+                "正在播放（静音）";
 
-            console.error(secondError);
+        }).catch(function (error) {
 
-        }
+            console.error("点击播放失败:", error);
+
+            showPlayButton(
+                "播放失败，请检查视频格式和网络"
+            );
+
+        });
+
+    } else {
+
+        hidePlayButton();
 
     }
 
 });
 
-// ===============================
-// 视频真正开始播放
-// ===============================
+// =================================
+// 6. 微信浏览器兼容
+// =================================
+
+document.addEventListener(
+    "WeixinJSBridgeReady",
+    function () {
+
+        console.log("微信 JS Bridge 已准备");
+
+        if (currentIndex >= 0) {
+
+            tryAutoPlay(requestNumber);
+
+        }
+
+    },
+    false
+);
+
+// =================================
+// 7. 监听视频播放状态
+// =================================
 
 player.addEventListener("playing", function () {
 
-    startPlay.style.display = "none";
+    hidePlayButton();
 
-    statusText.textContent = player.muted
+    statusText.textContent =
+        player.muted
         ? "正在播放（静音）"
         : "正在播放";
 
 });
 
-// ===============================
-// 播放结束自动播放下一个
-// ===============================
+player.addEventListener("waiting", function () {
+
+    statusText.textContent = "视频缓冲中...";
+
+});
+
+player.addEventListener("stalled", function () {
+
+    statusText.textContent = "网络读取较慢，正在等待视频数据...";
+
+});
 
 player.addEventListener("ended", function () {
 
@@ -556,81 +567,82 @@ player.addEventListener("ended", function () {
 
     } else {
 
-        statusText.textContent =
-            "全部视频播放完毕";
+        statusText.textContent = "全部视频播放完毕";
 
     }
 
 });
 
-// ===============================
-// 上一个视频
-// ===============================
+// =================================
+// 8. 渲染视频列表
+// =================================
 
-previous.addEventListener("click", function () {
+function renderList() {
 
-    if (currentIndex > 0) {
+    videoList.replaceChildren();
 
-        playVideo(currentIndex - 1);
+    if (videos.length === 0) {
 
-    }
+        videoList.textContent = "暂时没有视频";
 
-});
-
-// ===============================
-// 下一个视频
-// ===============================
-
-next.addEventListener("click", function () {
-
-    if (currentIndex < videos.length - 1) {
-
-        playVideo(currentIndex + 1);
+        return;
 
     }
 
-});
+    videos.forEach(function (filename, index) {
 
-// ===============================
-// 刷新视频列表
-// ===============================
+        const item = document.createElement("div");
 
-refresh.addEventListener("click", function () {
+        item.className = "video-item";
 
-    loadVideos();
+        if (index === currentIndex) {
 
-});
-
-// ===============================
-// 监听页面重新显示
-// ===============================
-
-document.addEventListener(
-    "visibilitychange",
-    function () {
-
-        if (
-            !document.hidden &&
-            currentIndex >= 0 &&
-            player.paused &&
-            player.readyState >= 2
-        ) {
-
-            attemptPlayback(playRequest);
+            item.classList.add("active");
 
         }
 
-    }
-);
+        const number = document.createElement("span");
 
-// ===============================
-// 获取服务器视频列表
-// ===============================
+        number.className = "number";
+        number.textContent = String(index + 1);
+
+        const title = document.createElement("span");
+
+        title.className = "title";
+        title.textContent = filename;
+
+        const free = document.createElement("span");
+
+        free.className = "free";
+        free.textContent = "免费";
+
+        item.append(number, title, free);
+
+        item.addEventListener("click", function () {
+
+            hasUserInteracted = true;
+
+            playVideo(index);
+
+        });
+
+        videoList.appendChild(item);
+
+    });
+
+}
+
+// =================================
+// 9. 获取服务器视频列表
+// =================================
 
 async function loadVideos() {
 
-    statusText.textContent =
-        "正在读取视频列表...";
+    if (isLoadingList) return;
+
+    isLoadingList = true;
+
+    statusText.textContent = "正在读取视频列表...";
 
     try {
 
@@ -644,7 +656,7 @@ async function loadVideos() {
         if (!response.ok) {
 
             throw new Error(
-                "服务器错误：" + response.status
+                "服务器响应错误：" + response.status
             );
 
         }
@@ -665,7 +677,7 @@ async function loadVideos() {
 
         if (videos.length > 0) {
 
-            // 网页打开自动选择第一个视频
+            // 自动加载第一个视频
             playVideo(0);
 
         } else {
@@ -676,34 +688,107 @@ async function loadVideos() {
 
             player.load();
 
-            current.textContent =
-                "视频文件夹里没有视频";
+            current.textContent = "没有找到视频文件";
 
             statusText.textContent =
-                "请在 C:\\视频 文件夹中放入 MP4 视频";
+                "请在 C:\\视频 文件夹放入 MP4 视频";
+
+            hidePlayButton();
 
         }
 
     } catch (error) {
 
+        console.error("视频列表读取失败:", error);
+
         videoList.textContent = "视频列表加载失败";
 
         statusText.textContent =
-            "加载失败：" + error.message;
+            "读取失败：" + error.message;
 
-        console.error(error);
+    } finally {
+
+        isLoadingList = false;
 
     }
 
 }
 
-// ===============================
-// 页面启动
-// ===============================
+// =================================
+// 10. 上一个视频
+// =================================
 
-prepareMuted();
+previous.addEventListener("click", function () {
 
-loadVideos();
+    if (currentIndex > 0) {
+
+        playVideo(currentIndex - 1);
+
+    }
+
+});
+
+// =================================
+// 11. 下一个视频
+// =================================
+
+next.addEventListener("click", function () {
+
+    if (currentIndex < videos.length - 1) {
+
+        playVideo(currentIndex + 1);
+
+    }
+
+});
+
+// =================================
+// 12. 刷新视频列表
+// =================================
+
+refresh.addEventListener("click", function () {
+
+    loadVideos();
+
+});
+
+// =================================
+// 13. 页面恢复时重新尝试播放
+// =================================
+
+document.addEventListener("visibilitychange", function () {
+
+    if (
+        !document.hidden &&
+        currentIndex >= 0 &&
+        player.paused &&
+        player.readyState >= 2
+    ) {
+
+        tryAutoPlay(requestNumber);
+
+    }
+
+});
+
+// =================================
+// 14. 微信页面初始化
+// =================================
+
+function initializePlayer() {
+
+    setMutedMode();
+
+    // 页面启动时获取视频
+    loadVideos();
+
+}
+
+// =================================
+// 15. 启动网站
+// =================================
+
+initializePlayer();
 
 </script>
 
