@@ -2,7 +2,7 @@
 {
   "name": "video-player",
   "version": "1.0.0",
-  "description": "Automatic local video player website",
+  "description": "Simple video player website",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
